@@ -1,0 +1,25 @@
+postgres:
+  connection_string: ${DATABASE_URL}
+  auto_publish: false
+  tables:
+    lotes:
+      schema: public
+      table: lote
+      srid: 4326
+      geometry_column: geom_wgs
+      geometry_type: MULTIPOLYGON
+      properties: {id: int8, inscricao_lote: text, quadra: text}
+    edificacoes:
+      schema: public
+      table: edificacao
+      srid: 4326
+      geometry_column: geom_wgs
+      geometry_type: MULTIPOLYGON
+      properties: {id: int8, lote_id: int8, area_m2: float8, pavimentos: int4}
+    divergencias:
+      schema: public
+      table: v_divergencia_mapa
+      srid: 4326
+      geometry_column: geom_wgs
+      geometry_type: MULTIPOLYGON
+      properties: {id: int8, tipo: text, status: text, imovel_id: int8}

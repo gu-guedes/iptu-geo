@@ -1,0 +1,13 @@
+body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #14181f; }
+.app { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+.lista { overflow-y: auto; border-right: 1px solid #e4e7ec; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.lista h1 { font-size: 18px; margin: 4px 0 8px; }
+.item { text-align: left; padding: 10px; border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+.item.ativo { border: 2px solid #0f766e; background: #f0fdfa; }
+.item small { display: block; color: #4b5563; margin-top: 2px; }
+.acoes { display: flex; gap: 8px; margin-top: 8px; }
+.acoes button { flex: 1; min-height: 40px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.confirmar { background: #0f766e; color: #fff; border: 0; }
+.descartar { background: #fff; border: 1px solid #cbd2d9; }
+#mapa { height: 100%; }
+@media (max-width: 720px) { .app { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; } }

@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    env_file: .env
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iptu -d iptu"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ./api
+    env_file: .env
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8000:8000"]
+    volumes:
+      - ./api:/app
+      - ./data:/data
+      - ./db:/seed:ro
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  martin:
+    # Tiles vetoriais (MVT) direto das tabelas do PostGIS
+    image: ghcr.io/maplibre/martin:v0.14.2
+    command: ["--config", "/config.yaml"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://iptu:${POSTGRES_PASSWORD}@db:5432/iptu
+    volumes:
+      - ./martin.yaml:/config.yaml:ro
+    depends_on:
+      db: {condition: service_healthy}
+    restart: on-failure
+    ports: ["3000:3000"]
+
+  titiler:
+    # Tiles raster a partir de ortofotos COG em ./data
+    image: ghcr.io/developmentseed/titiler:0.19.1
+    environment:
+      PORT: "8080"
+      WORKERS_PER_CORE: "1"
+    volumes:
+      - ./data:/data:ro
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:
