@@ -6,15 +6,20 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U iptu -d iptu"]
+      # -h 127.0.0.1 força TCP: durante o init, a imagem sobe um Postgres temporário
+      # só no socket Unix e depois reinicia; checar pelo socket dava "saudável" cedo demais.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U iptu -d iptu && psql -h 127.0.0.1 -U iptu -d iptu -tAc 'SELECT 1' >/dev/null"]
       interval: 5s
-      retries: 20
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
   api:
     build: ./api
     env_file: .env
     depends_on:
       db: {condition: service_healthy}
+    restart: on-failure
     ports: ["8000:8000"]
     volumes:
       - ./api:/app
