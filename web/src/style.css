@@ -11,3 +11,4 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #14181f; }
 .descartar { background: #fff; border: 1px solid #cbd2d9; }
 #mapa { height: 100%; }
 @media (max-width: 720px) { .app { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; } }
+.aviso { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 10px; font-size: 13px; }

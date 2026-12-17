@@ -21,6 +21,13 @@ services:
       db: {condition: service_healthy}
     restart: on-failure
     ports: ["8000:8000"]
+    healthcheck:
+      # Só fica saudável depois que o alembic terminou e o uvicorn respondeu.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
     volumes:
       - ./api:/app
       - ./data:/data
@@ -37,8 +44,9 @@ services:
     volumes:
       - ./martin.yaml:/config.yaml:ro
     depends_on:
-      db: {condition: service_healthy}
-    restart: on-failure
+      # O Martin precisa que as tabelas já existam: espera as migrações da API.
+      api: {condition: service_healthy}
+    restart: unless-stopped
     ports: ["3000:3000"]
 
   titiler:

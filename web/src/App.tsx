@@ -31,6 +31,7 @@ export default function App() {
   const mapa = useRef<Map | null>(null);
   const [itens, setItens] = useState<Divergencia[]>([]);
   const [sel, setSel] = useState<Divergencia | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   async function carregar() {
     const r = await fetch("/api/divergencias?status=pendente");
@@ -49,6 +50,7 @@ export default function App() {
             type: "raster",
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
+            maxzoom: 19, // o OSM não tem tiles acima de 19; o MapLibre amplia o z19
             attribution: "© OpenStreetMap",
           },
           lotes: { type: "vector", tiles: [`${origem}/tiles/lotes/{z}/{x}/{y}`] },
@@ -74,7 +76,10 @@ export default function App() {
       },
     });
     mapa.current = m;
-    m.on("load", () => adicionarOrtofoto(m));
+    m.on("load", () => {
+      adicionarOrtofoto(m);
+      verificarServicos();
+    });
     carregar();
     return () => m.remove();
   }, []);
@@ -98,6 +103,16 @@ export default function App() {
     m.fitBounds(bounds, { padding: 20, duration: 0 });
   }
 
+  // Sem o Martin as camadas vetoriais somem sem erro visível; avisa na tela.
+  async function verificarServicos() {
+    const falhas: string[] = [];
+    const martin = await fetch("/tiles/catalog").catch(() => null);
+    if (!martin?.ok) falhas.push("Martin (lotes e edificações) em localhost:3000");
+    const titiler = await fetch("/raster/healthz").catch(() => null);
+    if (!titiler?.ok) falhas.push("TiTiler (ortofoto) em localhost:8080");
+    setAviso(falhas.length ? `Serviço fora do ar: ${falhas.join("; ")}. Rode "docker compose ps" e "docker compose logs martin".` : null);
+  }
+
   function escolher(d: Divergencia) {
     setSel(d);
     mapa.current?.flyTo({ center: d.centro, zoom: 20 });
@@ -119,6 +134,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="lista">
+        {aviso && <div className="aviso">{aviso}</div>}
         <h1>Divergências pendentes ({itens.length})</h1>
         {itens.map((d) => (
           <button key={d.id} className={`item ${sel?.id === d.id ? "ativo" : ""}`} onClick={() => escolher(d)}>
