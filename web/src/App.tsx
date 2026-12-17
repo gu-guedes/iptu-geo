@@ -6,6 +6,7 @@ type Divergencia = {
   tipo: string;
   status: "pendente" | "confirmada" | "descartada";
   inscricao: string | null;
+  inscricao_lote: string;
   endereco: string | null;
   area_cadastro_m2: number | null;
   area_medida_m2: number | null;
@@ -50,18 +51,12 @@ export default function App() {
             tileSize: 256,
             attribution: "© OpenStreetMap",
           },
-          ortofoto: {
-            type: "raster",
-            tiles: [`${origem}/raster/cog/tiles/WebMercatorQuad/{z}/{x}/{y}?url=${encodeURIComponent(ORTOFOTO)}`],
-            tileSize: 256,
-          },
           lotes: { type: "vector", tiles: [`${origem}/tiles/lotes/{z}/{x}/{y}`] },
           edificacoes: { type: "vector", tiles: [`${origem}/tiles/edificacoes/{z}/{x}/{y}`] },
           divergencias: { type: "vector", tiles: [`${origem}/tiles/divergencias/{z}/{x}/{y}`] },
         },
         layers: [
           { id: "osm", type: "raster", source: "osm" },
-          { id: "ortofoto", type: "raster", source: "ortofoto" },
           {
             id: "lotes", type: "line", source: "lotes", "source-layer": "lotes",
             paint: { "line-color": "#ffffff", "line-width": 1 },
@@ -79,9 +74,29 @@ export default function App() {
       },
     });
     mapa.current = m;
+    m.on("load", () => adicionarOrtofoto(m));
     carregar();
     return () => m.remove();
   }, []);
+
+  // A ortofoto entra com os limites da imagem: sem isso o MapLibre pede tiles fora
+  // da área do voo e o TiTiler responde 404 para cada um.
+  async function adicionarOrtofoto(m: Map) {
+    const url = encodeURIComponent(ORTOFOTO);
+    const r = await fetch(`/raster/cog/bounds?url=${url}`);
+    if (!r.ok) return;
+    const { bounds } = (await r.json()) as { bounds: [number, number, number, number] };
+    m.addSource("ortofoto", {
+      type: "raster",
+      tiles: [`${origem}/raster/cog/tiles/WebMercatorQuad/{z}/{x}/{y}?url=${url}`],
+      tileSize: 256,
+      bounds,
+      minzoom: 14,
+      maxzoom: 23,
+    });
+    m.addLayer({ id: "ortofoto", type: "raster", source: "ortofoto" }, "lotes");
+    m.fitBounds(bounds, { padding: 20, duration: 0 });
+  }
 
   function escolher(d: Divergencia) {
     setSel(d);
@@ -107,7 +122,7 @@ export default function App() {
         <h1>Divergências pendentes ({itens.length})</h1>
         {itens.map((d) => (
           <button key={d.id} className={`item ${sel?.id === d.id ? "ativo" : ""}`} onClick={() => escolher(d)}>
-            <strong>{d.endereco ?? d.inscricao ?? `Lote ${d.id}`}</strong>
+            <strong>{d.endereco ?? `Lote ${d.inscricao_lote}`}</strong>
             <small>{ROTULO[d.tipo] ?? d.tipo}</small>
             <small>
               Cadastro {d.area_cadastro_m2?.toFixed(0) ?? "0"} m² · Medido {d.area_medida_m2?.toFixed(0) ?? "0"} m²

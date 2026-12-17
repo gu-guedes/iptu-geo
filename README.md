@@ -19,14 +19,14 @@ Geometrias ficam em SIRGAS 2000 / UTM (`SRID_LOCAL`, padrão 31983 = fuso 23S), 
 ```bash
 cp .env.example .env          # troque a senha
 docker compose up -d          # db, api (aplica migrações), martin, titiler
-docker compose exec api pytest
+docker compose exec api pytest   # usa o banco iptu_test, não mexe nos dados do mapa
 cd web && npm install && npm run dev
 ```
 
 Abra http://localhost:5173. Para carregar os dados sintéticos:
 
 ```bash
-docker compose exec db psql -U iptu -d iptu -f /dev/stdin < db/seed_sintetico.sql
+docker compose exec -T db psql -U iptu -d iptu < db/seed_sintetico.sql
 curl -X POST localhost:8000/cruzamento -H 'Content-Type: application/json' -d '{"levantamento_id": 1}'
 ```
 
@@ -45,7 +45,7 @@ ECW não é lido pelo GDAL livre: peça a exportação em GeoTIFF.
 - `api/migrations/versions/0001_esquema_inicial.py`: tabelas `lote`, `imovel`, `edificacao`, `levantamento`, `divergencia`, `auditoria` (só inclusão, protegida por trigger) e a função `fn_cruzar`.
 - `api/app/valor_venal.py`: fórmula da PGV (terreno + construção com depreciação, alíquota por uso), parametrizável por município.
 - `api/app/routers/`: `GET /divergencias`, `POST /divergencias/{id}/decisao`, `POST /cruzamento`.
-- `db/seed_sintetico.sql`: quadra com 8 lotes e erros conhecidos; o teste confere que o cruzamento acha exatamente os 4 plantados.
+- `db/seed_sintetico.sql`: 8 lotes sintéticos alinhados a uma quadra real da ortofoto de teste, com 4 erros plantados; o teste confere que o cruzamento acha exatamente esses 4. Lotes e edificações são retângulos, não os telhados reais.
 - `web/`: lista de divergências, mapa com ortofoto, lotes e edificações, e botões de decisão.
 
 ## Próximos passos

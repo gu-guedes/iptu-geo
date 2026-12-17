@@ -20,6 +20,7 @@ class Divergencia(BaseModel):
     lote_id: int
     imovel_id: int | None
     inscricao: str | None
+    inscricao_lote: str | None
     endereco: str | None
     area_cadastro_m2: float | None
     area_medida_m2: float | None
@@ -37,7 +38,7 @@ class Decisao(BaseModel):
 def listar(status: Status | None = None, limite: int = 200,
            conn: Connection = Depends(get_conn)):
     rows = conn.execute(text("""
-        SELECT d.id, d.tipo, d.status, d.lote_id, d.imovel_id, i.inscricao, i.endereco,
+        SELECT d.id, d.tipo, d.status, d.lote_id, d.imovel_id, i.inscricao, l.inscricao_lote, i.endereco,
                d.area_cadastro_m2, d.area_medida_m2, d.observacao,
                ST_X(ST_PointOnSurface(l.geom_wgs)) AS lon,
                ST_Y(ST_PointOnSurface(l.geom_wgs)) AS lat
