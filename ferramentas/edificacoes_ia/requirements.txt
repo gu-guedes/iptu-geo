@@ -1,0 +1,9 @@
+# Ferramentas de preparação de dados (rodam fora do docker, na máquina com a ortofoto).
+# Em CPU, instale antes o PyTorch CPU: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+ultralytics>=8.3.200
+rasterio>=1.4
+geopandas>=1.0
+pyogrio>=0.11
+shapely>=2.0
+opencv-python-headless>=4.10
+numpy>=2.0

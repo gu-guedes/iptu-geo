@@ -23,12 +23,27 @@ docker compose exec api pytest   # usa o banco iptu_test, não mexe nos dados do
 cd web && npm install && npm run dev
 ```
 
-Abra http://localhost:5173. Para carregar os dados sintéticos:
+Abra http://localhost:5173. Para carregar os dados de teste sobre a ortofoto:
 
 ```bash
-docker compose exec -T db psql -U iptu -d iptu < db/seed_sintetico.sql
+docker compose exec api python -m app.carga_teste
 curl -X POST localhost:8000/cruzamento -H 'Content-Type: application/json' -d '{"levantamento_id": 1}'
 ```
+
+Os dados de teste (`db/teste_ortofoto/`) têm edificações **reais** geradas por IA a partir
+da ortofoto (1 pavimento assumido, sem MDS), e lotes e cadastro **sintéticos** com 44 erros
+plantados conhecidos (`erros_plantados.csv`). Veja `ferramentas/edificacoes_ia/README.md`.
+
+## Importar dados
+
+```bash
+docker compose exec api python -m app.importar lotes /seed/arquivo.gpkg [--campo-inscricao X]
+docker compose exec api python -m app.importar edificacoes /seed/arquivo.gpkg --levantamento 1
+docker compose exec api python -m app.importar cadastro /seed/cadastro.csv
+```
+
+A pasta `db/` do projeto aparece como `/seed` dentro do container. Aceita qualquer formato vetorial lido pelo GDAL (GeoPackage, Shapefile, GeoJSON) com EPSG
+definido; reprojeta para `SRID_LOCAL`, corrige geometrias e registra um relatório em `importacao`.
 
 ## Ortofoto
 
@@ -45,12 +60,14 @@ ECW não é lido pelo GDAL livre: peça a exportação em GeoTIFF.
 - `api/migrations/versions/0001_esquema_inicial.py`: tabelas `lote`, `imovel`, `edificacao`, `levantamento`, `divergencia`, `auditoria` (só inclusão, protegida por trigger) e a função `fn_cruzar`.
 - `api/app/valor_venal.py`: fórmula da PGV (terreno + construção com depreciação, alíquota por uso), parametrizável por município.
 - `api/app/routers/`: `GET /divergencias`, `POST /divergencias/{id}/decisao`, `POST /cruzamento`.
-- `db/seed_sintetico.sql`: 8 lotes sintéticos alinhados a uma quadra real da ortofoto de teste, com 4 erros plantados; o teste confere que o cruzamento acha exatamente esses 4. Lotes e edificações são retângulos, não os telhados reais.
+- `api/app/importar.py`: importadores de lotes e edificações (GeoPackage etc.) e do cadastro (CSV).
+- `api/app/carga_teste.py`: carrega `db/teste_ortofoto/`; o teste confere que o cruzamento acha exatamente os 44 erros plantados.
+- `ferramentas/edificacoes_ia/`: segmentação de telhados por IA (SAM 2.1), gabarito e geração do cadastro sintético.
 - `web/`: lista de divergências, mapa com ortofoto, lotes e edificações, e botões de decisão.
 
 ## Próximos passos
 
 1. Importador do cadastro (CSV com mapeamento de colunas) e relatório de qualidade.
-2. Importador do levantamento (GeoPackage de edificações + MDS para pavimentos).
+2. Pavimentos a partir do MDS (hoje 1 pavimento assumido) e gabarito completo de 2 quadras no QGIS.
 3. Autenticação com perfis (gestor, fiscal, consulta) e 2FA.
 4. Cálculo do valor venal ligado às divergências e exportação no layout do tributário.
