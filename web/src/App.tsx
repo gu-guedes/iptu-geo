@@ -82,6 +82,7 @@ export default function App() {
       },
     });
     mapa.current = m;
+    if (import.meta.env.DEV) (window as unknown as { mapa: Map }).mapa = m; // inspeção no console
     m.on("load", () => {
       adicionarOrtofoto(m);
       verificarServicos();

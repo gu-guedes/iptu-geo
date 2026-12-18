@@ -44,6 +44,18 @@ python alturas.py --edificacoes ../../db/teste_ortofoto/edificacoes_ia.gpkg --sa
 - Qualquer opção extra do ODM pode ir no fim da linha (ex.: `--max-concurrency 8`).
 - O front procura a malha em `data/voos/teste/3d_tiles/model/tileset.json` (constante `MALHA_3D` em `web/src/App.tsx`).
 - Se o software do Breno (Metashape, Pix4D) já gera MDS e MDT, pule o ODM e use `alturas.py mds` direto.
+- Ao copiar, o `tileset.json` da malha é ajustado para o MapLibre + deck.gl: o Obj2Tiles do
+  ODM 3.5 grava as caixas envolventes num eixo diferente do conteúdo (o deck.gl descartava
+  tiles visíveis) e a malha na altitude real (flutuava centenas de metros acima do mapa).
+  A malha é abaixada pela mediana do MDT. Em terreno muito inclinado ainda sobra diferença
+  de alguns metros entre a malha e o mapa plano.
+
+### Teste feito com um voo público
+
+O pipeline foi rodado de ponta a ponta com o conjunto aberto `odm_data_aukerman`
+(77 fotos de um parque em Ohio): perfil `rapido`, 4 núcleos, **20 min**, saiu ortofoto
+(24 MB), MDS e MDT a 20 cm, nuvem (17 MB) e malha em 3D Tiles, que abriu no botão
+**Malha do voo**. Para o voo do Breno, conte com algo proporcional ao número de fotos.
 
 ### O que pedir ao Breno
 

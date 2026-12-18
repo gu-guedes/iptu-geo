@@ -67,6 +67,48 @@ def rodar_odm(projeto: Path, nome: str, qualidade: str, gcp: bool, extras: list[
     print(f"ODM terminou em {(time.time() - t) / 60:.0f} min")
 
 
+def _corrigir_caixas(no: dict) -> None:
+    """O Obj2Tiles (usado pelo ODM 3.5) grava o conteúdo em Z para cima, mas as caixas
+    envolventes num eixo trocado: caixa (x, y, z) = conteúdo (x, -altura, norte). Com as
+    caixas erradas o deck.gl descarta tiles que estão na tela e escolhe o nível de detalhe
+    errado. Reescreve cada caixa no mesmo eixo do conteúdo."""
+    b = no.get("boundingVolume", {}).get("box")
+    if b:
+        cx, cy, cz = b[0:3]
+        hx, hy, hz = abs(b[3]), abs(b[7]), abs(b[11])
+        no["boundingVolume"]["box"] = [cx, cz, -cy, hx, 0, 0, 0, hz, 0, 0, 0, hy]
+    for filho in no.get("children") or []:
+        _corrigir_caixas(filho)
+
+
+def ajustar_tileset(tileset: Path, mdt: Path) -> float:
+    """Deixa a malha do ODM pronta para o MapLibre + deck.gl.
+
+    1. Declara o conteúdo como Z para cima (é como o Obj2Tiles grava) e corrige as caixas.
+    2. Abaixa a malha para o chão ficar na altura 0: o ODM gera a malha na altitude real
+       (ex.: 850 m em Nepomuceno), mas o MapLibre desenha o mapa plano na altura 0, e sem
+       isso a malha flutua acima dos lotes. Desloca a origem pela mediana do MDT.
+    """
+    import json
+
+    import numpy as np
+    import rasterio
+    from pyproj import Transformer
+
+    with rasterio.open(mdt) as r:
+        chao = float(np.ma.median(r.read(1, masked=True)))
+    ts = json.loads(tileset.read_text())
+    ts["asset"]["gltfUpAxis"] = "Z"
+    _corrigir_caixas(ts["root"])
+    m = ts["root"]["transform"]
+    para_geo = Transformer.from_crs(4978, 4979, always_xy=True)
+    para_ecef = Transformer.from_crs(4979, 4978, always_xy=True)
+    lon, lat, h = para_geo.transform(*m[12:15])
+    m[12:15] = para_ecef.transform(lon, lat, h - chao)
+    tileset.write_text(json.dumps(ts, indent=2))
+    return chao
+
+
 def coletar(pasta: Path, saida: Path) -> None:
     """Copia só o que o sistema usa, com nomes fixos."""
     saida.mkdir(parents=True, exist_ok=True)
@@ -85,6 +127,9 @@ def coletar(pasta: Path, saida: Path) -> None:
     tiles = pasta / "3d_tiles"
     if tiles.exists():
         shutil.copytree(tiles, saida / "3d_tiles", dirs_exist_ok=True)
+        if (saida / "dtm.tif").exists():
+            chao = ajustar_tileset(saida / "3d_tiles" / "model" / "tileset.json", saida / "dtm.tif")
+            print(f"malha abaixada {chao:.1f} m (mediana do MDT) para encostar no mapa")
         print(f"{saida / '3d_tiles'}  (abrir {saida / '3d_tiles' / 'model' / 'tileset.json'})")
     else:
         print(f"faltou {tiles}")

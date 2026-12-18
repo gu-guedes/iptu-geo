@@ -29,7 +29,8 @@ import numpy as np
 import pyogrio
 import rasterio
 from rasterio.features import geometry_mask
-from rasterio.warp import transform_bounds
+from rasterio.enums import Resampling
+from rasterio.vrt import WarpedVRT
 from rasterio.windows import from_bounds
 
 BUCKET = "https://storage.googleapis.com/open-buildings-temporal-data"
@@ -128,10 +129,13 @@ def main() -> None:
     else:
         with rasterio.open(a.mds) as r:
             mds, transform, crs, nd = r.read(1).astype("float32"), r.transform, r.crs, r.nodata
-        with rasterio.open(a.mdt) as r:
-            if r.transform != transform or r.shape != mds.shape:
-                raise SystemExit("MDS e MDT precisam ter a mesma grade (o ODM já entrega assim)")
-            mdt = r.read(1).astype("float32")
+        # O MDT é lido na grade do MDS: o ODM às vezes desloca a origem em 1 cm, e o
+        # software do Breno pode entregar MDT em resolução menor.
+        with rasterio.open(a.mdt) as r, WarpedVRT(r, crs=crs, transform=transform, width=mds.shape[1],
+                                                 height=mds.shape[0], resampling=Resampling.bilinear) as v:
+            mdt = v.read(1).astype("float32")
+            if r.nodata is not None:
+                mdt[mdt == r.nodata] = np.nan
         altura = mds - mdt
         valido = np.isfinite(altura) & (altura > -1)
         if nd is not None:

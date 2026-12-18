@@ -28,7 +28,7 @@ export async function alternarMalha(m: Map, url: string, ligar: boolean): Promis
         // Ponto de vista do tileset: centraliza na primeira carga
         onTilesetLoad: (ts) => {
           const [lng, lat] = ts.cartographicCenter ?? [];
-          if (lng !== undefined) m.flyTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 17), pitch: 60 });
+          if (lng !== undefined) m.flyTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 17), pitch: 60, maxDuration: 4000 });
         },
       }),
     ],
