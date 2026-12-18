@@ -1,28 +1,25 @@
-"""Teste de integração do motor de cruzamento com os dados sintéticos.
+"""Teste de integração do motor de cruzamento com os dados de teste sobre a ortofoto.
+
+Edificações reais (IA sobre a ortofoto), lotes e cadastro sintéticos com erros
+plantados conhecidos (db/teste_ortofoto/erros_plantados.csv). O cruzamento tem de
+achar exatamente esses erros, nem mais nem menos.
 
 Precisa do banco no ar (docker compose up db) e das migrações aplicadas.
 Roda com: docker compose exec api pytest
 """
-from pathlib import Path
+import csv
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
+from app.carga_teste import carregar, pasta_padrao
 from app.db import engine
 from app.main import app
 
-SEED = Path(__file__).resolve().parents[2] / "db" / "seed_sintetico.sql"
-if not SEED.exists():  # dentro do container, /app é a pasta api/
-    SEED = Path("/seed/seed_sintetico.sql")
-
-ESPERADO = {
-    "Q01-L02": "ampliacao_nao_declarada",
-    "Q01-L03": "edificacao_nova",
-    "Q01-L04": "lote_sem_inscricao",
-    "Q01-L06": "area_menor",
-}
+with open(pasta_padrao() / "erros_plantados.csv", encoding="utf-8") as f:
+    ESPERADO = {r["inscricao_lote"]: r["tipo"] for r in csv.DictReader(f)}
 
 
 @pytest.fixture(scope="module")
@@ -33,8 +30,13 @@ def client():
     except OperationalError:
         pytest.skip("banco indisponível")
     with engine.begin() as c:
-        c.connection.driver_connection.execute(SEED.read_text())
+        carregar(c)
     return TestClient(app)
+
+
+def test_ha_erros_plantados_de_todos_os_tipos():
+    assert set(ESPERADO.values()) == {"ampliacao_nao_declarada", "edificacao_nova",
+                                      "area_menor", "lote_sem_inscricao"}
 
 
 def test_cruzamento_encontra_exatamente_os_erros_plantados(client):
@@ -46,7 +48,9 @@ def test_cruzamento_encontra_exatamente_os_erros_plantados(client):
             SELECT l.inscricao_lote, d.tipo
             FROM divergencia d JOIN lote l ON l.id = d.lote_id
         """)).all())
-    assert achado == ESPERADO
+    faltou = {k: v for k, v in ESPERADO.items() if achado.get(k) != v}
+    sobrou = {k: v for k, v in achado.items() if ESPERADO.get(k) != v}
+    assert not faltou and not sobrou, f"faltou {faltou}, sobrou {sobrou}"
 
 
 def test_decisao_grava_auditoria_e_nao_decide_duas_vezes(client):
