@@ -1,0 +1,4 @@
+geopandas>=1.0
+numpy
+pyogrio
+rasterio>=1.4

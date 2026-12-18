@@ -15,7 +15,7 @@ postgres:
       srid: 4326
       geometry_column: geom_wgs
       geometry_type: MULTIPOLYGON
-      properties: {id: int8, lote_id: int8, area_m2: float8, pavimentos: int4}
+      properties: {id: int8, lote_id: int8, area_m2: float8, pavimentos: int4, altura_m: float8}
     divergencias:
       schema: public
       table: v_divergencia_mapa

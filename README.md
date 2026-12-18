@@ -63,11 +63,12 @@ ECW não é lido pelo GDAL livre: peça a exportação em GeoTIFF.
 - `api/app/importar.py`: importadores de lotes e edificações (GeoPackage etc.) e do cadastro (CSV).
 - `api/app/carga_teste.py`: carrega `db/teste_ortofoto/`; o teste confere que o cruzamento acha exatamente os 44 erros plantados.
 - `ferramentas/edificacoes_ia/`: segmentação de telhados por IA (SAM 2.1), gabarito e geração do cadastro sintético.
-- `web/`: lista de divergências, mapa com ortofoto, lotes e edificações, e botões de decisão.
+- `ferramentas/modelo_3d/`: alturas das edificações (Open Buildings 2.5D ou MDS do voo) e processamento das fotos brutas no OpenDroneMap (MDS, MDT, malha 3D em 3D Tiles).
+- `web/`: lista de divergências, mapa com ortofoto, lotes e edificações, botões de decisão e visão 3D (edificações extrudadas e malha do voo).
 
 ## Próximos passos
 
 1. Importador do cadastro (CSV com mapeamento de colunas) e relatório de qualidade.
-2. Pavimentos a partir do MDS (hoje 1 pavimento assumido) e gabarito completo de 2 quadras no QGIS.
+2. Pavimentos a partir do MDS (hoje 1 pavimento assumido; altura de teste vem do Open Buildings 2.5D) e gabarito completo de 2 quadras no QGIS. Pipeline pronto em `ferramentas/modelo_3d/`, falta receber as fotos brutas do voo.
 3. Autenticação com perfis (gestor, fiscal, consulta) e 2FA.
 4. Cálculo do valor venal ligado às divergências e exportação no layout do tributário.
