@@ -1,5 +1,6 @@
 import maplibregl, { Map } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { alternarExtrusao } from "./extrusao";
 
 type Divergencia = {
   id: number;
@@ -24,6 +25,9 @@ const ROTULO: Record<string, string> = {
 // Ortofoto COG colocada em ./data (montado em /data no TiTiler)
 const ORTOFOTO = "/data/ortofoto.tif";
 const USUARIO = "fiscal.dev"; // TODO: autenticação
+// Malha 3D do voo, gerada por ferramentas/modelo_3d/processar_voo.py e copiada para
+// data/voos/<nome>/ (a API serve ./data em /arquivos).
+const MALHA_3D = "/api/arquivos/voos/teste/3d_tiles/model/tileset.json";
 
 const origem = window.location.origin;
 
@@ -32,6 +36,8 @@ export default function App() {
   const [itens, setItens] = useState<Divergencia[]>([]);
   const [sel, setSel] = useState<Divergencia | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [modo3d, setModo3d] = useState(false);
+  const [malha, setMalha] = useState(false);
 
   async function carregar() {
     const r = await fetch("/api/divergencias?status=pendente");
@@ -76,6 +82,7 @@ export default function App() {
       },
     });
     mapa.current = m;
+    if (import.meta.env.DEV) (window as unknown as { mapa: Map }).mapa = m; // inspeção no console
     m.on("load", () => {
       adicionarOrtofoto(m);
       verificarServicos();
@@ -111,6 +118,24 @@ export default function App() {
     const titiler = await fetch("/raster/healthz").catch(() => null);
     if (!titiler?.ok) falhas.push("TiTiler (ortofoto) em localhost:8080");
     setAviso(falhas.length ? `Serviço fora do ar: ${falhas.join("; ")}. Rode "docker compose ps" e "docker compose logs martin".` : null);
+  }
+
+  function trocar3d() {
+    if (!mapa.current) return;
+    alternarExtrusao(mapa.current, !modo3d);
+    setModo3d(!modo3d);
+  }
+
+  async function trocarMalha() {
+    if (!mapa.current) return;
+    // deck.gl só é baixado quando alguém liga a malha
+    const { alternarMalha } = await import("./visao3d");
+    const ok = await alternarMalha(mapa.current, MALHA_3D, !malha);
+    if (!ok) {
+      setAviso("Malha 3D do voo ainda não processada: rode ferramentas/modelo_3d/processar_voo.py com as fotos brutas.");
+      return;
+    }
+    setMalha(!malha);
   }
 
   function escolher(d: Divergencia) {
@@ -152,7 +177,17 @@ export default function App() {
           </div>
         )}
       </aside>
-      <div id="mapa" />
+      <div className="area-mapa">
+        <div id="mapa" />
+        <div className="controles-3d">
+          <button className={modo3d ? "ativo" : ""} onClick={trocar3d} title="Edificações extrudadas pela altura">
+            Edificações 3D
+          </button>
+          <button className={malha ? "ativo" : ""} onClick={trocarMalha} title="Malha texturizada do voo (3D Tiles)">
+            Malha do voo
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

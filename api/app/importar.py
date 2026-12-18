@@ -1,7 +1,7 @@
 """Importadores de dados geográficos e do cadastro.
 
 - Lotes (GeoPackage, Shapefile ou qualquer formato vetorial lido pelo GDAL).
-- Edificações de um levantamento (idem), com pavimentos opcionais.
+- Edificações de um levantamento (idem), com pavimentos e altura (m) opcionais.
 - Cadastro imobiliário em CSV.
 
 Cada carga gera uma linha em `importacao` com um relatório (lidas, gravadas, geometrias
@@ -77,7 +77,7 @@ def importar_lotes(conn: Connection, caminho: Path, camada: str | None = None,
 
 def importar_edificacoes(conn: Connection, caminho: Path, levantamento_id: int,
                          camada: str | None = None, campo_pavimentos: str = "pavimentos",
-                         area_minima_m2: float = 0.0) -> dict:
+                         area_minima_m2: float = 0.0, campo_altura: str = "altura_m") -> dict:
     """Grava as edificações e liga cada uma ao lote com que mais se sobrepõe."""
     srid, geoms, linhas = _ler_vetor(caminho, camada)
     if conn.execute(text("SELECT 1 FROM levantamento WHERE id = :id"),
@@ -90,13 +90,15 @@ def importar_edificacoes(conn: Connection, caminho: Path, levantamento_id: int,
             continue
         pav = attrs.get(campo_pavimentos)
         pav = int(pav) if pav not in (None, "") and int(pav) >= 1 else 1
+        alt = attrs.get(campo_altura)
+        alt = float(alt) if alt not in (None, "") and float(alt) > 0 else None
         novo = conn.execute(text(f"""
             WITH g AS (SELECT {_GEOM} AS geom)
-            INSERT INTO edificacao (levantamento_id, geom, pavimentos)
-            SELECT :lev, geom, :pav FROM g
+            INSERT INTO edificacao (levantamento_id, geom, pavimentos, altura_m)
+            SELECT :lev, geom, :pav, :alt FROM g
             WHERE NOT ST_IsEmpty(geom) AND ST_Area(geom) >= :amin
             RETURNING id
-        """), {"lev": levantamento_id, "pav": pav, "wkb": bytes(wkb), "srid_origem": srid,
+        """), {"lev": levantamento_id, "pav": pav, "alt": alt, "wkb": bytes(wkb), "srid_origem": srid,
                "amin": area_minima_m2}).scalar_one_or_none()
         if novo is None:
             descartadas += 1
@@ -171,6 +173,7 @@ def main() -> None:
     p.add_argument("--levantamento", type=int, required=True)
     p.add_argument("--camada")
     p.add_argument("--campo-pavimentos", default="pavimentos")
+    p.add_argument("--campo-altura", default="altura_m")
     p = sub.add_parser("cadastro")
     p.add_argument("arquivo", type=Path)
     a = ap.parse_args()
@@ -179,7 +182,8 @@ def main() -> None:
         if a.tipo == "lotes":
             rel = importar_lotes(conn, a.arquivo, a.camada, a.campo_inscricao, a.campo_quadra)
         elif a.tipo == "edificacoes":
-            rel = importar_edificacoes(conn, a.arquivo, a.levantamento, a.camada, a.campo_pavimentos)
+            rel = importar_edificacoes(conn, a.arquivo, a.levantamento, a.camada, a.campo_pavimentos,
+                                      campo_altura=a.campo_altura)
         else:
             rel = importar_cadastro(conn, a.arquivo)
     print(json.dumps(rel, ensure_ascii=False, indent=2))

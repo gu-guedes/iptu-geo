@@ -61,3 +61,12 @@ def test_levantamento_inexistente_e_recusado(relatorio):
     with pytest.raises(ErroImportacao, match="não existe"):
         with engine.begin() as c:
             importar_edificacoes(c, PASTA / "edificacoes_ia.gpkg", levantamento_id=999)
+
+
+def test_importa_altura_das_edificacoes(relatorio):
+    """A altura (m) estimada entra em altura_m sem mexer nos pavimentos do cruzamento."""
+    with engine.connect() as c:
+        com_altura, pav = c.execute(text(
+            "SELECT count(*) FILTER (WHERE altura_m > 0), max(pavimentos) FROM edificacao")).one()
+    assert com_altura == relatorio["edificacoes"]["gravadas"]
+    assert pav == 1
